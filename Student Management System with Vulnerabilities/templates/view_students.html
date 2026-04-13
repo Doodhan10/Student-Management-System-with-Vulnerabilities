@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Students — EduManage</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="page-wrapper">
+
+<!-- NAVBAR -->
+<nav class="navbar">
+    <a href="/dashboard" class="navbar-brand">
+        <div class="brand-icon">
+            <svg viewBox="0 0 24 24"><path d="M12 3L1 9l11 6 9-4.91V17h2V9L12 3zM5 13.18v4L12 21l7-3.82v-4L12 17l-7-3.82z"/></svg>
+        </div>
+        EduManage
+    </a>
+    <ul class="navbar-nav">
+        <li><a href="/dashboard">Dashboard</a></li>
+        <li><a href="/view_students" class="active">
+            {% if session.get('role') == 'admin' %}Students{% else %}My Record{% endif %}
+        </a></li>
+        {% if session.get('role') == 'admin' %}
+        <li><a href="/add_student">Add Student</a></li>
+        {% endif %}
+        <li><a href="/logout" class="nav-logout">Logout</a></li>
+    </ul>
+</nav>
+
+<!-- MAIN -->
+<div class="main-content">
+
+    <div class="page-header">
+        <div>
+            <h2>{% if session.get('role') == 'admin' %}Student Records{% else %}My Record{% endif %}</h2>
+            <p>
+                {% if session.get('role') == 'admin' %}
+                    {{ students | length }} student{{ 's' if students | length != 1 }} enrolled
+                {% else %}
+                    Your personal academic record
+                {% endif %}
+            </p>
+        </div>
+        {% if session.get('role') == 'admin' %}
+        <a href="/add_student" class="btn btn-success btn-sm">+ Enroll Student</a>
+        {% endif %}
+    </div>
+
+    <!-- Flash -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}{% for category, message in messages %}
+        <div class="alert alert-{{ 'error' if category == 'danger' else category }}">{{ message }}</div>
+        {% endfor %}{% endif %}
+    {% endwith %}
+
+    <!-- Student notice -->
+    {% if session.get('role') != 'admin' %}
+    <div class="alert alert-info">
+        You are viewing your own academic record only.
+    </div>
+    {% endif %}
+
+    {% if students %}
+
+    <!-- Search (admin only) -->
+    {% if session.get('role') == 'admin' %}
+    <div style="margin-bottom:14px;">
+        <input type="text" id="searchInput" placeholder="Search by name, course or score..."
+               style="width:100%;max-width:360px;padding:9px 13px;border:1.5px solid #e2e8f0;border-radius:8px;font-size:14px;outline:none;background:#fff;color:#2d3748;"
+               oninput="filterTable()">
+    </div>
+    {% endif %}
+
+    <div class="table-wrapper">
+        <table id="studentTable">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Student</th>
+                    <th>Username / Email</th>
+                    <th>Course</th>
+                    <th>Score</th>
+                    {% if session.get('role') == 'admin' %}<th style="text-align:center;">Actions</th>{% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in students %}
+                <tr class="student-row">
+                    <td style="color:#a0aec0;font-size:13px;">{{ s.id }}</td>
+                    <td>
+                        <div style="display:flex;align-items:center;gap:10px;">
+                            <div class="avatar-circle">{{ s.name[0] | upper if s.name else '?' }}</div>
+                            <span style="font-weight:500;color:#2d3748;">{{ s.name }}</span>
+                        </div>
+                    </td>
+                    <td style="color:#718096;font-size:13.5px;">{{ s.email }}</td>
+                    <td><span class="badge badge-blue">{{ s.course }}</span></td>
+                    <td>
+                        {% if s.score is not none %}
+                            <span class="badge {% if s.score >= 75 %}badge-green{% elif s.score >= 50 %}badge-amber{% else %}badge-red{% endif %}">
+                                {{ s.score }}/100
+                            </span>
+                        {% else %}
+                            <span class="badge badge-gray">—</span>
+                        {% endif %}
+                    </td>
+                    {% if session.get('role') == 'admin' %}
+                    <td style="text-align:center;">
+                        <div style="display:flex;align-items:center;justify-content:center;gap:8px;">
+                            <a href="/edit_student/{{ s.id }}" class="btn btn-outline btn-sm">Edit</a>
+                            <button class="btn btn-danger btn-sm"
+                                    onclick="openDeleteModal({{ s.id }}, '{{ s.name | replace("'", "\\'") }}')">
+                                Delete
+                            </button>
+                        </div>
+                    </td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div id="no-results" style="display:none;text-align:center;padding:32px;color:#a0aec0;font-size:14px;">
+        No students match your search.
+    </div>
+
+    {% else %}
+
+    <div class="card">
+        <div class="empty-state">
+            <svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+            <h3>{% if session.get('role') == 'admin' %}No students enrolled{% else %}Not enrolled yet{% endif %}</h3>
+            <p>
+                {% if session.get('role') == 'admin' %}
+                    <a href="/add_student" style="color:#2563a8;font-weight:600;text-decoration:none;">Enroll the first student</a> to get started.
+                {% else %}
+                    Your account hasn't been linked to a student record yet. Ask your admin.
+                {% endif %}
+            </p>
+        </div>
+    </div>
+
+    {% endif %}
+
+</div><!-- /main-content -->
+
+<!-- DELETE MODAL -->
+<div id="deleteModal" class="modal-overlay" style="display:none;">
+    <div class="modal-box">
+        <div class="modal-icon">
+            <svg viewBox="0 0 24 24"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+        </div>
+        <h3 class="modal-title">Delete Student?</h3>
+        <p id="deleteText" class="modal-body"></p>
+        <div class="modal-actions">
+            <button class="btn btn-outline" onclick="closeDeleteModal()">Cancel</button>
+            <a id="confirmDeleteBtn" href="#" class="btn btn-danger">Yes, Delete</a>
+        </div>
+    </div>
+</div>
+
+<footer class="footer">&copy; 2025 EduManage — Student Management System</footer>
+
+<script>
+function filterTable() {
+    const q = document.getElementById('searchInput').value.toLowerCase();
+    const rows = document.querySelectorAll('.student-row');
+    let count = 0;
+    rows.forEach(r => {
+        const show = r.innerText.toLowerCase().includes(q);
+        r.style.display = show ? '' : 'none';
+        if (show) count++;
+    });
+    document.getElementById('no-results').style.display = count === 0 ? 'block' : 'none';
+}
+</script>
+<script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>
